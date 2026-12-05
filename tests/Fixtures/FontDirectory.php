@@ -20,7 +20,8 @@ final class FontDirectory
     /**
      * Writes the fonts and the conf, and points FONTCONFIG_FILE at it.
      *
-     * @param  array<string, TestFont|list<TestFont>>  $fonts  file name => one face, or a collection's faces
+     * @param  array<string, TestFont|list<TestFont>>  $fonts  file name => one face, or a collection's faces; a name
+     *                                                         ending in .bdf is written as a BDF bitmap font
      * @param  array<string, list<string>>  $aliases  generic family => the families it prefers
      */
     public static function make(array $fonts, array $aliases = []): string
@@ -30,9 +31,11 @@ final class FontDirectory
         mkdir("{$directory}/cache");
         self::$made[] = $directory;
         foreach ($fonts as $name => $font) {
-            is_array($font)
-                ? TestFont::collection("{$directory}/fonts/{$name}", $font)
-                : $font->write("{$directory}/fonts/{$name}");
+            match (true) {
+                is_array($font) => TestFont::collection("{$directory}/fonts/{$name}", $font),
+                str_ends_with($name, '.bdf') => $font->bdf("{$directory}/fonts/{$name}"),
+                default => $font->write("{$directory}/fonts/{$name}"),
+            };
         }
         $rules = '';
         foreach ($aliases as $generic => $families) {

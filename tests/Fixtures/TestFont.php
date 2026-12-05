@@ -61,6 +61,27 @@ final class TestFont
     }
 
     /**
+     * Writes the face as a BDF bitmap font, a file that is not OpenType: a 12-pixel strike, every character a filled
+     * 8 by 12 cell. Only the family and the characters are written.
+     */
+    public function bdf(string $path): string
+    {
+        $lines = [
+            'STARTFONT 2.1', "FONT -probe-{$this->family}-medium-r-normal--12-120-75-75-c-80-iso10646-1", 'SIZE 12 75 75',
+            'FONTBOUNDINGBOX 8 12 0 -2', 'STARTPROPERTIES 4', "FAMILY_NAME \"{$this->family}\"", 'PIXEL_SIZE 12',
+            'FONT_ASCENT 10', 'FONT_DESCENT 2', 'ENDPROPERTIES', 'CHARS '.count($this->codepoints),
+        ];
+        foreach ($this->codepoints as $codepoint) {
+            array_push($lines, sprintf('STARTCHAR U+%04X', $codepoint), "ENCODING {$codepoint}", 'SWIDTH 666 0', 'DWIDTH 8 0',
+                'BBX 8 12 0 -2', 'BITMAP', ...[...array_fill(0, 12, 'FF'), 'ENDCHAR']);
+        }
+        $lines[] = 'ENDFONT';
+        file_put_contents($path, implode("\n", $lines)."\n");
+
+        return $path;
+    }
+
+    /**
      * A font file: one face as a plain sfnt, more as a collection whose offset tables come first,
      * then every face's tables.
      *

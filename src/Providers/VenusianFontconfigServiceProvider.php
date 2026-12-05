@@ -3,6 +3,7 @@
 namespace Jovian\Typography\Fontconfig\Providers;
 
 use Jovian\Typography\Fontconfig\FontconfigCatalogDriver;
+use Voyager\Contracts\Core\FrameworkCore;
 use Voyager\NutsAndBolts\ServiceProvider;
 
 class VenusianFontconfigServiceProvider extends ServiceProvider
@@ -28,12 +29,12 @@ class VenusianFontconfigServiceProvider extends ServiceProvider
     /**
      * The font catalog drivers this package registers, by name. 'fontconfig' is registered on
      * every PHP: picking it where ext-fontconfig is not loaded fails with a TypographyException
-     * that says so.
+     * that says so. Its catalog adds the files and directories of typography.files.
      *
-     * @return array<string, \Closure(): FontconfigCatalogDriver>
+     * @return array<string, \Closure(FrameworkCore): FontconfigCatalogDriver>
      */
     public static function catalogDrivers(): array
     {
-        return ['fontconfig' => fn () => new FontconfigCatalogDriver()];
+        return ['fontconfig' => fn (FrameworkCore $app) => new FontconfigCatalogDriver($app->make('config')->get('typography.files', []))];
     }
 }

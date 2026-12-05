@@ -11,8 +11,12 @@ class FontconfigCatalogDriver extends FontCatalogDriver
 {
     private ?FontconfigFontCatalog $catalog = null;
 
-    /** @throws TypographyException When ext-fontconfig is not loaded or lacks the calls the catalog makes. */
-    public function __construct()
+    /**
+     * @param list<string> $files font files and directories the application ships: typography.files
+     *
+     * @throws TypographyException When ext-fontconfig is not loaded or lacks the calls the catalog makes.
+     */
+    public function __construct(private readonly array $files = [])
     {
         FontconfigFontCatalog::require();
     }
@@ -24,6 +28,6 @@ class FontconfigCatalogDriver extends FontCatalogDriver
 
     public function catalog(): FontCatalog
     {
-        return $this->catalog ??= new FontconfigFontCatalog();
+        return $this->catalog ??= new FontconfigFontCatalog($this->files);
     }
 }

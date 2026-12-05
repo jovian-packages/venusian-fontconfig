@@ -23,4 +23,5 @@ weighed for the release line in development; before 1.0 there is no response-tim
 
 - Family names from a `FontRequest` go to fontconfig through ext-fontconfig, escaped for fontconfig's name syntax (`\`, `-`, `,`, `:`), so a name cannot add a property to the pattern.
 - The file paths answered are fontconfig's. Fontconfig reads its configuration (`FONTCONFIG_FILE`, or the system's `fonts.conf`) and the font files it names; whoever controls that configuration controls which files are answered.
+- The files and directories of `typography.files`, and a file `describe()` is handed, are added to fontconfig's fonts: fontconfig reads them as it reads its own. They come from the application, never from the text being set.
 - This package opens no font file itself and writes nothing. Fontconfig may write its own cache where its configuration says.

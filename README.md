@@ -1,11 +1,11 @@
 # jovian/venusian-fontconfig
 
-Fontconfig for Venusian Topside's Typography: the `fontconfig` font catalog. Fontconfig finds the fonts, matches a request to a face and picks fallbacks, by its own rules and the configuration it loads.
+Fontconfig for Venusian Topside's Typography: the `fontconfig` font catalog. Fontconfig finds the fonts, matches a request to a face, picks fallbacks and describes a face, by its own rules, the configuration it loads and the files the application ships. It answers OpenType files only.
 
 ## Requirements
 
 - Linux or macOS, PHP 8.4+.
-- [ext-fontconfig](https://github.com/php-io-extensions/fontconfig) 0.11 with `FcWeightFromOpenTypeDouble`, built against fontconfig 2.15 or later.
+- [ext-fontconfig](https://github.com/php-io-extensions/fontconfig) 0.11 with `FcWeightFromOpenTypeDouble`, `FcWeightToOpenTypeDouble`, `FcConfigAppFontAddFile`, `FcConfigAppFontAddDir`, `FcFontList`, the `FcObjectSet` calls and `FcPatternGetDouble`, built against fontconfig 2.15 or later.
 - A fontconfig configuration: the system's `fonts.conf`, or the file `FONTCONFIG_FILE` names.
 
 ## Install
@@ -14,10 +14,11 @@ Fontconfig for Venusian Topside's Typography: the `fontconfig` font catalog. Fon
 composer require jovian/venusian-fontconfig
 ```
 
-The provider registers `fontconfig` on Typography's font catalogs manager. Name it in `config/typography.php`, or in the environment:
+The provider registers `fontconfig` on Typography's font catalogs manager. Name it in `config/typography.php`, with any font files and directories the application ships:
 
 ```php
-'catalog' => ['default' => env('TOPSIDE_FONT_CATALOG', 'fontconfig')],
+'catalog' => 'fontconfig',
+'files' => ['/srv/app/resources/fonts', '/srv/app/resources/Brand-Bold.otf'],
 ```
 
 ## Usage
@@ -27,29 +28,34 @@ Nothing changes in application code. A font named in `config/typography.php` is 
 ```php
 use Surface\Typography\Typography;
 
-$text = Typography::set('漢字 and Latin', Typography::font('body'), width: 320);   // the 漢字 come from the face fontconfig sorts first for them
+$text = Typography::set('Hello', Typography::font('body'));
 ```
 
 A catalog on its own:
 
 ```php
-use Surface\Contracts\Typography\FontRequest;
+use Surface\NutsAndBolts\FontRequest;
+use Surface\NutsAndBolts\FontSource;
 
 $catalog = app('typography.catalogs')->driver('fontconfig')->catalog();
 
 $catalog->match(new FontRequest(['Helvetica Neue'], 700))->key();     // /System/Library/Fonts/HelveticaNeue.ttc#1
 $catalog->match(new FontRequest(['SF Pro'], 650))->key();             // /Library/Fonts/SF-Pro.ttf#0@opsz=12,wdth=100,wght=650
-$catalog->covering(new FontRequest(['Helvetica Neue']), 0x6F22)?->key();   // /System/Library/Fonts/Supplemental/Arial Unicode.ttf#0
+$catalog->covering(new FontRequest(['Helvetica Neue']), 0x6F22)?->key();      // the first face fontconfig sorts that has 漢
+$catalog->covering(new FontRequest(['Helvetica Neue']), 0x6F22, 1)?->key();   // the face after it that has 漢
+$catalog->describe(new FontSource('/srv/app/resources/Brand-Bold.otf'));   // the family, weight and slant its tables declare
 ```
 
 ## Behaviour
 
-- **The fonts are fontconfig's.** Its font directories, its aliases for `sans-serif`, `serif` and `monospace`, and its substitutions decide what is found. Typography's `directories`, `files`, `families` and `fallbacks` settings are not read; configure fontconfig instead.
-- **`match()`.** The request becomes a fontconfig pattern: its families in order, its weight converted to fontconfig's scale by `FcWeightFromOpenTypeDouble`, its slant. Fontconfig's substitutions run, then `FcFontMatch`. The answer is the face's file and index.
-- **`covering()`.** Fontconfig's sorted list for the request (`FcFontSort`) is walked, and the first face whose character set has the codepoint is answered, or null when none has it.
+- **The fonts are fontconfig's, and the application's.** Its font directories and its substitutions decide what is found, and each file and directory of `typography.files` is added to them (`FcConfigAppFontAddFile`, `FcConfigAppFontAddDir`).
+- **OpenType files only.** Every pattern asks for fontconfig's `fontwrapper` `SFNT`, and a face of any other kind is passed over: one file is found by the catalog, shaped by the shaper and read by the face.
+- **`match()`.** It first asks `FcFontList` for an OpenType face of each family the request names, compared as fontconfig compares names. When none has one, it refuses, naming the families fontconfig lists, since `FcFontMatch` answers a face for any request. A generic family such as `sans-serif` is an alias fontconfig matches by, not a family it lists, so a request of only generic families is refused. Then the request becomes a fontconfig pattern: its families in order, its weight converted to fontconfig's scale by `FcWeightFromOpenTypeDouble`, its slant. Fontconfig's substitutions run, then `FcFontMatch`. The answer is the face's file and index.
+- **`covering()`.** Fontconfig's sorted list for the request (`FcFontSort`, untrimmed) is walked, and the face after `$skip` earlier ones whose character set has the codepoint is answered, or null when there is none. Untrimmed, the list keeps a face whose characters the faces before it already have: an earlier one may lack the size.
+- **`describe()`.** The source's file is added to fontconfig's fonts, then `FcFontList` lists the one face whose file and index are the source's and that is not variable: a variable font also lists a variable face at the same index, which carries no single weight. Its family, its weight through `FcWeightToOpenTypeDouble`, and its slant are answered.
 - **Variable fonts.** The face found is asked again, pinned to its file, with `variable=true`. A variable font then answers its variable face and the coordinates fontconfig sets for the request (`FC_FONT_VARIATIONS`), which become the source's variations. A named instance, or a variable font's default face when the request asked otherwise, is never answered as it stands. A static font answers its face, with no variations.
-- **Kept answers.** For the catalog's life: each request's match, each request's sorted list, each request and codepoint's fallback, and each request's re-ask of a file.
-- **Refusals.** A `TypographyException` when ext-fontconfig is missing or has no `FcWeightFromOpenTypeDouble`, when fontconfig cannot load its configuration, and when its configuration finds no fonts at all.
+- **Kept answers.** For the catalog's life: each request's match, each request's sorted list, each request, codepoint and skip's fallback, each family's listing, and each request's re-ask of a file.
+- **Refusals.** A `TypographyException` when ext-fontconfig is missing or has no `FcWeightFromOpenTypeDouble`, when fontconfig cannot load its configuration or add a file of `typography.files`, when it lists no OpenType face of the families asked for, and when it cannot read a file to describe or lists no such face in it.
 
 ## Limits
 
