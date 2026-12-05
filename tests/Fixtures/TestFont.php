@@ -26,6 +26,12 @@ final class TestFont
     public array $instances = [];
 
     /**
+     * Pixels to the em of a face of bitmaps only: no 'glyf' or 'loca', and one strike in 'EBLC' and 'EBDT' in which
+     * glyph 1 is a filled 8 by 8 square, 1 bit a pixel. Null: a face of outlines.
+     */
+    public ?int $strike = null;
+
+    /**
      * @param  int  $weight  OS/2 usWeightClass, 1..1000
      * @param  string  $slant  'upright', 'italic' or 'oblique', written in OS/2 fsSelection
      * @param  list<int>|null  $codepoints  null: 'A'..'Z'
@@ -200,6 +206,19 @@ final class TestFont
         ];
         if (! is_null($fvar)) {
             $tables['fvar'] = $fvar;
+            ksort($tables, SORT_STRING);
+        }
+        if (! is_null($this->strike)) {
+            // One size: its record points at an array of one subtable for glyph 1 (byte 56 of 'EBLC', 24 bytes in
+            // all), which is index format 1 with its image, format 1, at byte 4 of 'EBDT'.
+            $line = pack('c10x2', 8, 0, 8, 1, 0, 0, 0, 0, 8, 0);
+            $size = pack('N4', 56, 24, 1, 0).$line.$line.pack('n2C3c', 1, 1, $this->strike, $this->strike, 1, 1);
+            $image = str_repeat("\xFF", 8);
+            unset($tables['glyf'], $tables['loca']);
+            $tables['maxp'] = pack('Nn', 0x00005000, 2);
+            $tables['EBLC'] = pack('N2', 0x00020000, 1).$size.pack('n2N', 1, 1, 8).pack('n2N3', 1, 1, 4, 0, 5 + strlen($image));
+            // Small metrics: height, width, bearings 0 and 8, advance 8; then a byte a row.
+            $tables['EBDT'] = pack('N', 0x00020000).pack('C2c2C', 8, 8, 0, 8, 8).$image;
             ksort($tables, SORT_STRING);
         }
 

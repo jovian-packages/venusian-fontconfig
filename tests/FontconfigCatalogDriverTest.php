@@ -36,7 +36,7 @@ it('registers \'fontconfig\' on the font catalogs manager, handing out one fontc
         ->and($driver->driver())->toBe('fontconfig')
         ->and($driver->catalog())->toBeInstanceOf(FontconfigFontCatalog::class)
         ->and($driver->catalog())->toBe($driver->catalog())
-        ->and($driver->catalog()->match(new FontRequest(['Probe Mono']))->path)->toBe("{$fonts}/mono.ttf");
+        ->and($driver->catalog()->match(new FontRequest(['Probe Mono']), 16.0)->path)->toBe("{$fonts}/mono.ttf");
 });
 
 it('adds the files and directories of typography.files to its catalog', function (): void {
@@ -45,9 +45,9 @@ it('adds the files and directories of typography.files to its catalog', function
     FontDirectory::make(['mono.ttf' => new TestFont('Probe Mono')]);   // the fonts.conf in force: neither directory above is in it
     $catalog = core(['catalog' => 'fontconfig', 'files' => [$shipped, "{$alone}/alone.ttf"]])->make('typography.catalogs')->driver()->catalog();
 
-    expect($catalog->match(new FontRequest(['Probe Shipped']))->path)->toBe("{$shipped}/shipped.ttf")
-        ->and($catalog->match(new FontRequest(['Probe More']))->path)->toBe("{$shipped}/more.ttf")
-        ->and($catalog->match(new FontRequest(['Probe Alone']))->path)->toBe("{$alone}/alone.ttf");
+    expect($catalog->match(new FontRequest(['Probe Shipped']), 16.0)->path)->toBe("{$shipped}/shipped.ttf")
+        ->and($catalog->match(new FontRequest(['Probe More']), 16.0)->path)->toBe("{$shipped}/more.ttf")
+        ->and($catalog->match(new FontRequest(['Probe Alone']), 16.0)->path)->toBe("{$alone}/alone.ttf");
 });
 
 it('refuses with a TypographyException where ext-fontconfig is not loaded', function (): void {
